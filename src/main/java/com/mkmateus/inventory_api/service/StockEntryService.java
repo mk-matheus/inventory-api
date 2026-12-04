@@ -22,30 +22,15 @@ public class StockEntryService {
     private final StockEntryRepository stockEntryRepository;
     private final ProductService productService;
 
+    @Transactional
     public StockEntryResponse register(UUID productId, StockEntryRequest request) {
         Product product = productService.findEntityById(productId);
 
-        int currentQuantity = product.getQuantity();
-        int newQuantity;
+        // delega o cálculo e validação pro metodo extraido
+        int newQuantity = calculateNewQuantity(product, request);
 
-        if (request.type() == StockEntry.Type.IN) {
-            newQuantity = currentQuantity + request.quantity();
-        } else {
-            // regra de negócio: não pode sair mais do que tem
-            if (request.quantity() > currentQuantity) {
-                throw new InsufficientStockException(
-                        product.getName(),
-                        currentQuantity,
-                        request.quantity()
-                );
-            }
-            newQuantity = currentQuantity - request.quantity();
-        }
-
-        // atualiza o estoque do produto
         productService.updateQuantity(product, newQuantity);
 
-        // registra a movimentação
         StockEntry entry = StockEntry.builder()
                 .product(product)
                 .type(request.type())
@@ -54,6 +39,24 @@ public class StockEntryService {
                 .build();
 
         return toResponse(stockEntryRepository.save(entry));
+    }
+
+    // responsabilidade única: calcular e validar a nova quantidade
+    private int calculateNewQuantity(Product product, StockEntryRequest request) {
+        int current = product.getQuantity();
+
+        if (request.type() == StockEntry.Type.OUT
+                && request.quantity() > current) {
+            throw new InsufficientStockException(
+                    product.getName(),
+                    current,
+                    request.quantity()
+            );
+        }
+
+        return request.type() == StockEntry.Type.IN
+                ? current + request.quantity()
+                : current - request.quantity();
     }
 
     @Transactional(readOnly = true)

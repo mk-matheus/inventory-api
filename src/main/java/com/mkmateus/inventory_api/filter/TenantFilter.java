@@ -1,4 +1,4 @@
-package com.mkmateus.inventory_api.tenant;
+package com.mkmateus.inventory_api.filter;
 
 import com.mkmateus.inventory_api.entity.Tenant;
 import com.mkmateus.inventory_api.repository.TenantRepository;

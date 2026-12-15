@@ -115,6 +115,11 @@ public class ProductService {
                 .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
+    public Product findEntityByIdForUpdate(UUID id) {
+        return productRepository.findForUpdateById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+    }
+
     private ProductResponse toResponse(Product product) {
         CategoryResponse categoryResponse = null;
 

@@ -53,6 +53,12 @@ public class CategoryService {
     public CategoryResponse update(UUID id, UpdateCategoryRequest request) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new CategoryNotFoundException(id));
+        categoryRepository.findByNameIgnoreCase(request.name())
+                .filter(existing -> !existing.getId().equals(id))
+                .ifPresent(existing -> {
+                    throw new DuplicateResourceException(
+                            "Categoria já existe: " + request.name());
+                });
 
         category.setName(request.name());
         category.setDescription(request.description());

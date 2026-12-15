@@ -26,15 +26,9 @@ public interface StockEntryRepository extends JpaRepository<StockEntry, UUID> {
     @Query("""
             SELECT COALESCE(SUM(s.quantity), 0) FROM StockEntry s
             WHERE s.product = :product
-            AND s.type = 'IN'
+            AND s.type = :type
             """)
-    Integer sumEntriesByProduct(@Param("product") Product product);
-
-    // soma total de saídas de um produto
-    @Query("""
-            SELECT COALESCE(SUM(s.quantity), 0) FROM StockEntry s
-            WHERE s.product = :product
-            AND s.type = 'OUT'
-            """)
-    Integer sumExitsByProduct(@Param("product") Product product);
+    Integer sumByProductAndType(
+            @Param("product") Product product,
+            @Param("type") StockEntry.Type type);
 }

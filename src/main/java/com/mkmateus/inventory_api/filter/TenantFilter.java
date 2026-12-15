@@ -3,11 +3,14 @@ package com.mkmateus.inventory_api.filter;
 import com.mkmateus.inventory_api.entity.Tenant;
 import com.mkmateus.inventory_api.repository.TenantRepository;
 import com.mkmateus.inventory_api.tenant.TenantContext;
+import com.mkmateus.inventory_api.dto.response.ErrorResponse;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.annotation.Order;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -15,19 +18,13 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
-@Order(1)
 @RequiredArgsConstructor
 public class TenantFilter implements Filter {
 
     private final TenantRepository tenantRepository;
+    private final ObjectMapper objectMapper;
 
     private static final String TENANT_HEADER = "X-Tenant-ID";
-
-    // endpoints que não precisam de tenant (gestão da plataforma)
-    private static final List<String> PUBLIC_PATHS = List.of(
-            "/api/tenants",
-            "/actuator"
-    );
 
     @Override
     public void doFilter(
@@ -40,9 +37,9 @@ public class TenantFilter implements Filter {
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
         String path = httpRequest.getRequestURI();
-
-        // deixa passar sem validação de tenant
-        if (isPublicPath(path)) {
+        if ("OPTIONS".equalsIgnoreCase(httpRequest.getMethod())
+                || isPlatformPath(path)
+                || isInfrastructurePath(path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -50,17 +47,14 @@ public class TenantFilter implements Filter {
         String slug = httpRequest.getHeader(TENANT_HEADER);
 
         if (slug == null || slug.isBlank()) {
-            httpResponse.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            httpResponse.getWriter().write("Header X-Tenant-ID is required");
+            writeError(httpResponse, HttpStatus.BAD_REQUEST, "Header X-Tenant-ID is required");
             return;
         }
 
-        // valida se o tenant existe e está ativo
         Optional<Tenant> tenant = tenantRepository.findBySlugAndActiveTrue(slug);
 
         if (tenant.isEmpty()) {
-            httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            httpResponse.getWriter().write("Invalid or inactive tenant: " + slug);
+            writeError(httpResponse, HttpStatus.UNAUTHORIZED, "Invalid or inactive tenant");
             return;
         }
 
@@ -73,7 +67,23 @@ public class TenantFilter implements Filter {
         }
     }
 
-    private boolean isPublicPath(String path) {
-        return PUBLIC_PATHS.stream().anyMatch(path::startsWith);
+    private boolean isPlatformPath(String path) {
+        return path.equals("/api/tenants")
+                || path.startsWith("/api/tenants/")
+                || path.equals("/api/auth/platform/login");
+    }
+
+    private boolean isInfrastructurePath(String path) {
+        return path.startsWith("/actuator")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs");
+    }
+
+    private void writeError(HttpServletResponse response, HttpStatus status, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getWriter(),
+                new ErrorResponse(status.value(), message, java.time.LocalDateTime.now()));
     }
 }

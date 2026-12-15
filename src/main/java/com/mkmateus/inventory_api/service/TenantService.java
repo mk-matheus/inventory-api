@@ -6,9 +6,9 @@ import com.mkmateus.inventory_api.entity.Tenant;
 import com.mkmateus.inventory_api.exception.BusinessException;
 import com.mkmateus.inventory_api.exception.DuplicateResourceException;
 import com.mkmateus.inventory_api.repository.TenantRepository;
+import com.mkmateus.inventory_api.tenant.TenantMigrator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.flywaydb.core.Flyway;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +25,7 @@ public class TenantService {
 
     private final TenantRepository tenantRepository;
     private final DataSource dataSource;
+    private final TenantMigrator tenantMigrator;
 
     @Transactional
     public TenantResponse create(CreateTenantRequest request) {
@@ -46,7 +47,7 @@ public class TenantService {
         createSchema(schemaName);
 
         // roda as migrations no novo schema
-        runMigrations(schemaName);
+        tenantMigrator.migrate(schemaName);
 
         Tenant tenant = Tenant.builder()
                 .name(request.name())
@@ -82,19 +83,6 @@ public class TenantService {
         } catch (SQLException e) {
             throw new BusinessException("Erro ao criar schema: " + e.getMessage());
         }
-    }
-
-    private void runMigrations(String schemaName) {
-        log.info("Running migrations on schema: {}", schemaName);
-
-        Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .schemas(schemaName)
-                // aponta para a pasta de migrations de tenants
-                .locations("classpath:db/migration/tenants")
-                .load();
-
-        flyway.migrate();
     }
 
     private TenantResponse toResponse(Tenant tenant) {

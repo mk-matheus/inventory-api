@@ -1,24 +1,39 @@
 spring:
   application:
     name: inventory-api
-    threads:
-      virtual:
-        enabled: true
 
   datasource:
-    url: ${DATABASE_URL}
-    driver-class-name: org.postgresql.Driver
+    url: ${DB_URL}
 
   jpa:
-    hibernate:
-      ddl-auto: validate
+    open-in-view: false   # não mantém sessão aberta durante toda a request
     show-sql: false
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-        default_schema: public
+    hibernate:
+      ddl-auto: none      # quem gerencia o schema é o Flyway, por tenant
 
   flyway:
-    enabled: false
+    enabled: false        # rodamos o Flyway programaticamente
 
-  
+server:
+  port: ${PORT:8080}
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
+
+cors:
+  origins: ${CORS_ORIGINS:http://localhost:3000}
+
+bootstrap:
+  platform-admin:
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    password: ${PLATFORM_ADMIN_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

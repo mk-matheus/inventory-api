@@ -24,7 +24,7 @@ public class StockEntryService {
 
     @Transactional
     public StockEntryResponse register(UUID productId, StockEntryRequest request) {
-        Product product = productService.findEntityById(productId);
+        Product product = productService.findEntityByIdForUpdate(productId);
 
         // delega o cálculo e validação pro metodo extraido
         int newQuantity = calculateNewQuantity(product, request);
